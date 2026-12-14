@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
 from contextlib import ExitStack
 from typing import cast
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
 import pytest
 from music_assistant_models.auth import User, UserRole
@@ -112,6 +112,10 @@ async def music(mass_minimal: MusicAssistant) -> AsyncGenerator[MusicController]
         side_effect=lambda tracks: [None] * len(tracks)
     )
     mass_minimal.metadata = MagicMock()
+    # MusicBrainz as the real controller finds it: on the providers this server loaded
+    type(mass_minimal.metadata).musicbrainz = PropertyMock(
+        side_effect=lambda: mass_minimal.get_provider("musicbrainz")
+    )
     mass_minimal.webserver = MagicMock()
     mass_minimal.webserver.auth.get_user = AsyncMock(return_value=None)
     mass_minimal.webserver.auth.list_users = AsyncMock(return_value=[])
@@ -376,6 +380,15 @@ async def test_sound_effect_of_a_hidden_source_is_not_found(music: MusicControll
     """A sound effect is only resolved through a music source the user may see."""
     with _as_user(MEMBER), pytest.raises(MediaNotFoundError):
         await music.get_item(MediaType.SOUND_EFFECT, "rain", THEIRS)
+
+
+async def test_database_is_not_an_alias_of_library(music: MusicController) -> None:
+    """The old `database` provider name is an unknown provider, not the library."""
+    await music.tracks.add_item_to_library(create_track(THEIRS, "t1"))
+    library_item = await music.get_item(MediaType.TRACK, "1", "library")
+
+    with pytest.raises(ProviderUnavailableError):
+        await music.get_item(MediaType.TRACK, library_item.item_id, "database")
 
 
 def _mapping(instance_id: str, item_id: str) -> ProviderMapping:

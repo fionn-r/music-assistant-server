@@ -41,15 +41,14 @@ def _player(
     """Build a solo (or synced) player that resolves to its own queue."""
     player = MagicMock()
     player.player_id = player_id
-    player.display_name = player_id
-    player.type = PlayerType.PLAYER
+    player.name = player_id
     player.extra_data = {}
-    player.state.type = PlayerType.PLAYER
-    player.state.playback_state = playback_state
-    player.state.synced_to = synced_to
-    player.state.active_group = None
-    player.state.active_source = player_id
-    player.state.supported_features = set()
+    player.type = PlayerType.PLAYER
+    player.playback_state = playback_state
+    player.synced_to = synced_to
+    player.active_group = None
+    player.active_source = player_id
+    player.supported_features = set()
     return player
 
 
@@ -105,7 +104,7 @@ class TestDspChangeRestart:
     async def test_settings_change_restarts_without_checking_the_media(
         self, mock_mass: MagicMock
     ) -> None:
-        """An edit of the DSP settings restarts as before, even when the media is unknown."""
+        """An edit of the DSP settings restarts playback, even when the media is unknown."""
         controller = _controller(mock_mass, _player())
         mock_mass.player_queues.get = MagicMock(return_value=MagicMock(queue_id="player_1"))
         mock_mass.player_queues.is_playing_queue = MagicMock(return_value=False)
@@ -144,7 +143,7 @@ class TestDspChangeRestart:
     async def test_group_change_leaves_an_external_source_alone(self, mock_mass: MagicMock) -> None:
         """A leader playing a tv input or connect session has no stream of ours to rebuild."""
         player = _player()
-        player.state.active_source = "tv"
+        player.active_source = "tv"
         controller = _controller(mock_mass, player)
         controller.is_live_audio_source = MagicMock(return_value=False)  # type: ignore[method-assign]
         mock_mass.player_queues.get = MagicMock(return_value=None)
@@ -157,9 +156,9 @@ class TestDspChangeRestart:
         play.assert_not_awaited()
 
     async def test_group_change_restarts_a_live_audio_source(self, mock_mass: MagicMock) -> None:
-        """A live audio source is streamed by the server, so its DSP is rebuilt as before."""
+        """A live audio source is streamed by the server, so a restart rebuilds its DSP."""
         player = _player()
-        player.state.active_source = "audiosource-1"
+        player.active_source = "audiosource-1"
         controller = _controller(mock_mass, player)
         controller.is_live_audio_source = MagicMock(return_value=True)  # type: ignore[method-assign]
         mock_mass.player_queues.get = MagicMock(return_value=None)

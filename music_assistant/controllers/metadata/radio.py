@@ -9,7 +9,7 @@ metadata against the local library and MusicBrainz/online metadata providers.
 from __future__ import annotations
 
 from time import time
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 from music_assistant_models.enums import ExternalID, ImageType, ProviderFeature
 from music_assistant_models.errors import (
@@ -18,6 +18,7 @@ from music_assistant_models.errors import (
     MusicAssistantError,
     ProviderUnavailableError,
     ResourceTemporarilyUnavailable,
+    RetriesExhausted,
 )
 from music_assistant_models.helpers import create_safe_string
 from music_assistant_models.media_items import (
@@ -104,13 +105,12 @@ class RadioArtworkMixin:
             return metadata, "library track", artist_name, clean_track_name
 
         # Use MusicBrainz to get IDs for accurate external metadata lookups
-        musicbrainz_provider = self.mass.get_provider("musicbrainz")
-        if not musicbrainz_provider:
+        musicbrainz = self.mass.metadata.musicbrainz
+        if not musicbrainz:
             # No MusicBrainz, try library artist as fallback
             if metadata := await self._get_library_artist_metadata(artist_name):
                 return metadata, f"library artist '{artist_name}'", artist_name, clean_track_name
             return None, None, None, None
-        musicbrainz: MusicbrainzProvider = cast("MusicbrainzProvider", musicbrainz_provider)
 
         mb_result, swapped = await self._search_musicbrainz_with_variants(
             musicbrainz, artist_name, clean_track_name
@@ -205,6 +205,7 @@ class RadioArtworkMixin:
             except (
                 ProviderUnavailableError,
                 ResourceTemporarilyUnavailable,
+                RetriesExhausted,
                 InvalidDataError,
             ):
                 pass
@@ -495,6 +496,7 @@ class RadioArtworkMixin:
             except (
                 ProviderUnavailableError,
                 ResourceTemporarilyUnavailable,
+                RetriesExhausted,
                 InvalidDataError,
             ):
                 pass

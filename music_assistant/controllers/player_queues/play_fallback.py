@@ -23,6 +23,8 @@ if TYPE_CHECKING:
     from music_assistant_models.errors import AudioError
     from music_assistant_models.queue_item import QueueItem
 
+    from music_assistant.controllers.player_queues.state import PlayerQueueData
+
 
 @dataclass(frozen=True, slots=True)
 class PlayFallback:
@@ -58,6 +60,9 @@ class PlayFallbackMixin(_PlayerQueuesBase):
         # implemented on PlayerQueuesController
         def update_items(self, queue_id: str, queue_items: list[QueueItem]) -> None: ...  # noqa: D102
         async def resume(self, queue_id: str, fade_in: bool | None = None) -> None: ...  # noqa: D102
+        async def _end_failed_start(self, queue_data: PlayerQueueData) -> None: ...
+        # implemented on QueueLoaderMixin
+        async def _start_queue(self, queue_id: str, start_index: int) -> None: ...
 
     def _capture_play_fallback(self, queue_id: str, request_items: list[QueueItem]) -> PlayFallback:
         """
@@ -91,13 +96,13 @@ class PlayFallbackMixin(_PlayerQueuesBase):
         :raises MediaNotFoundError: When none of the request's items could be started.
         """
         if fallback is None:
-            await self.play_index(queue_id, index)
+            await self._start_queue(queue_id, index)
             return
         queue_data = self._queue_data[queue_id]
         exhausted: _PlayRequestExhaustedError | None = None
         queue_data.play_fallback = fallback
         try:
-            await self.play_index(queue_id, index)
+            await self._start_queue(queue_id, index)
         except _PlayRequestExhaustedError as err:
             exhausted = err
         finally:
@@ -115,7 +120,7 @@ class PlayFallbackMixin(_PlayerQueuesBase):
         if fallback.resume_item_id is not None:
             await self.resume(queue_id)
         else:
-            await self._handle_stop(queue_id)
+            await self._end_failed_start(queue_data)
         # the cause stays in the log: an ffmpeg error carries the provider's stream url
         raise MediaNotFoundError(f"Playback failed for {exhausted.item_name}")
 
@@ -130,7 +135,8 @@ class PlayFallbackMixin(_PlayerQueuesBase):
         """
         Keep a play request from moving on to an item it did not ask for.
 
-        Called by play_index after an item failed to start; does nothing outside a play request.
+        Called by _load_start_item after an item failed to start; does nothing outside a play
+        request.
 
         :param queue_id: The queue playback is being started on.
         :param failed_item: The item that could not be started.

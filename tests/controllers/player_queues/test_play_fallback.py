@@ -75,7 +75,7 @@ def _controller(
     ctrl._smart_shuffle.is_enabled.return_value = False
     ctrl.resume = AsyncMock()  # type: ignore[method-assign]
     ctrl.stop = AsyncMock()  # type: ignore[method-assign]
-    ctrl._handle_stop = AsyncMock()  # type: ignore[method-assign]
+    ctrl._end_failed_start = AsyncMock()  # type: ignore[method-assign]
     ctrl.signal_update = Mock()  # type: ignore[method-assign]
     ctrl.on_player_update = Mock()  # type: ignore[method-assign]
     ctrl.update_next_item_on_player = Mock()  # type: ignore[method-assign]
@@ -84,6 +84,9 @@ def _controller(
     ctrl._set_transitioning = Mock()  # type: ignore[method-assign]
     ctrl.player_media_from_queue_item = AsyncMock()  # type: ignore[method-assign]
     ctrl.mass = MagicMock()
+    ctrl.mass.players.get_player.return_value.offline_by_power_control = False
+    # the queue's player is not in a group
+    ctrl.mass.players.get_playback_owner = Mock(side_effect=lambda player: player)
     ctrl.mass.players.play_media = AsyncMock()
     ctrl.logger = MagicMock()
     return ctrl, queue_data, loaded
@@ -150,8 +153,8 @@ async def test_a_play_that_fails_on_an_idle_queue_stops() -> None:
 
     assert loaded == ["y"]
     assert _ids(queue_data) == ["e0", "e1", "e2"]
-    assert isinstance(ctrl._handle_stop, AsyncMock)
-    ctrl._handle_stop.assert_awaited_once_with(QUEUE_ID)
+    assert isinstance(ctrl._end_failed_start, AsyncMock)
+    ctrl._end_failed_start.assert_awaited_once_with(queue_data)
     assert isinstance(ctrl.resume, AsyncMock)
     ctrl.resume.assert_not_awaited()
 
