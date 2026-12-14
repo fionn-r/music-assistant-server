@@ -5,7 +5,6 @@
   "name": "YouTube",
   "description": "Search and play the audio of plain YouTube videos.",
   "codeowners": ["@local"],
-  "tier": "community",
   "requirements": ["deno==2.9.6"],
   "multi_instance": false,
   "icon": "youtube"
